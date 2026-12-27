@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12101c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEON HAT">
+<title>NEON HAT — Drift &amp; Şehir</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="dmg"></div>
+  <div class="panel panel-left">
+    <div class="speed-row">
+      <span id="speed">0</span><span class="unit">km/s</span><em id="vehname">TAKSİ</em>
+    </div>
+    <div class="bar"><i id="speedbar"></i></div>
+    <div class="grid4">
+      <div><b id="score">0</b><small>PUAN</small></div>
+      <div><b id="time">1:15</b><small>SÜRE</small></div>
+      <div><b id="cash">₺0</b><small>KASA</small></div>
+      <div><b id="best">0</b><small>REKOR</small></div>
+    </div>
+    <div class="drift"><i id="driftbar"></i><span id="driftlabel">DRIFT</span></div>
+    <div class="hp" id="hpwrap"><i id="hpbar"></i><span>CAN</span></div>
+  </div>
+
+  <div class="panel panel-right">
+    <canvas id="minimap" width="190" height="190"></canvas>
+    <div class="legend"><i class="sen"></i>SEN<i class="san"></i>SANDIK<i class="pol"></i>POLİS<i class="hedef"></i>HEDEF</div>
+    <div id="objective">Halkaya ulaş</div>
+  </div>
+
+  <div class="mission hidden" id="missionbox">
+    <div class="mrow">
+      <b id="mission">1. GÖREV</b>
+      <span id="missionpay">+₺0</span>
+    </div>
+    <div class="mbar"><i id="missionbar"></i></div>
+  </div>
+
+  <button id="muteBtn" class="icon-btn" title="Ses (M)" aria-pressed="false">SES&nbsp;AÇIK</button>
+  <div id="wanted"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="reticle"></div>
+  <div id="toast"></div>
+  <div id="prompt"></div>
+</div>
+
+<!-- Start -->
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>NEON<span>HAT</span></h1>
+    <p class="tag">Gün batımı şehrinde drift &amp; teslimat</p>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><em>gaz / direksiyon</em></div>
+      <div><kbd>SPACE</kbd><em>el freni — drift</em></div>
+      <div><kbd>E</kbd><em>araca bin / in</em></div>
+      <div><kbd>SOL TIK</kbd><em>ateş (yaya)</em></div>
+      <div><kbd>SAĞ TIK</kbd><em>basılı tut, etrafa bak</em></div>
+      <div><kbd>R</kbd><em>yola dön</em></div>
+      <div><kbd>M</kbd><em>ses aç / kapalı</em></div>
+      <div><kbd>ESC</kbd><em>duraklat</em></div>
+    </div>
+    <p class="hint">Yeşil halkaya sür, altın <b>teslimat halkasında</b> dur, kırmızı <b>çatışma halkasında</b> hedefleri vur.
+      Silahla başlamıyorsun: sokaktaki <b>renkli sandıkları</b> bul veya SİLAHÇI'dan satın al.
+      <b>BANKA</b>'da KULLAN'a bas ve 4 saniye kıpırdama — kasa senin. Yakalanırsan ya da bayılırsan süre ve para gider.</p>
+    <button id="playBtn" class="cta">OYNA</button>
+    <button id="installBtn" class="ghost hidden">TELEFONA KUR</button>
+    <button id="vrBtn" class="ghost hidden">VR MODU</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen hidden">
+  <div class="card small">
+    <h2>DURAKLATILDI</h2>
+    <button id="resumeBtn" class="cta">DEVAM</button>
+    <button id="muteBtn2" class="ghost">SES: AÇIK</button>
+    <button id="restartBtn" class="ghost">YENİDEN BAŞLA</button>
+    <p class="hint">Devam için <kbd>ESC</kbd> · ses için <kbd>M</kbd></p>
+  </div>
+</div>
+
+<!-- Game over -->
+<div id="over" class="screen hidden">
+  <div class="card small">
+    <h2 id="overTitle">SÜRE DOLDU</h2>
+    <div class="final"><span id="finalScore">0</span><small>TOPLAM PUAN</small></div>
+    <p class="hint"><span id="finalMissions">0</span> GÖREV TAMAMLANDI</p>
+    <p id="newRecord" class="hint hidden">YENİ REKOR</p>
+    <button id="againBtn" class="cta">TEKRAR OYNA</button>
+  </div>
+</div>
+
+<div id="loading">ÜÇ BOYUT YÜKLENİYOR…</div>
+
+<script type="module" src="game.js"></script>
+<script>
+// çevrimdışı çalışma + ana ekrana kurulum
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));
+}
+let deferPrompt = null;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.classList.remove('hidden');
+});
+addEventListener('click', e => {
+  if (e.target.id !== 'installBtn' || !deferPrompt) return;
+  deferPrompt.prompt();
+  deferPrompt = null;
+  e.target.classList.add('hidden');
+});
+addEventListener('appinstalled', () => {
+  const b = document.getElementById('installBtn');
+  if (b) { b.textContent = 'KURULU'; b.classList.remove('hidden'); }
+});
+</script>
+</body>
+</html>
